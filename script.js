@@ -128,6 +128,7 @@ function buildParticles(processing) {
       if (isSkin) probability = Math.min(1, probability + 0.35);
       if (!isSkin && g >= r - 5) probability *= 0.25;
       if (!isSkin && brightness < 0.18) probability *= 0.5;
+      if (!isMobile) probability = Math.min(1, probability * 1.42);
 
       if (random() < probability) {
         const character = random() < 0.5 ? "0" : "1";
@@ -298,4 +299,4 @@ image.onerror = () => {
   ctx.font = "24px monospace";
   ctx.fillText("Serve this folder locally so foto.jpg can be read.", 80, 100);
 };
-image.src = "foto.jpg?v=7";
+image.src = "foto.jpg?v=8";
