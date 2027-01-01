@@ -10,6 +10,8 @@ const DESKTOP_COLUMNS = 260;
 const DESKTOP_ROWS = 296;
 const MOBILE_COLUMNS = 180;
 const MOBILE_ROWS = 198;
+const EYE_CENTER_X = FINAL_WIDTH * 0.56;
+const EYE_CENTER_Y = FINAL_HEIGHT * 0.34;
 
 let particles = [];
 let pointer = { x: -10000, y: -10000, active: false };
@@ -209,6 +211,21 @@ function animate(now) {
 
   ctx.fillStyle = "#07070c";
   ctx.fillRect(0, 0, FINAL_WIDTH, FINAL_HEIGHT);
+
+  let cameraScale = 1;
+  let cameraX = 0;
+  let cameraY = 0;
+  if (elapsed > 5.5) {
+    const zoomTime = Math.min(1, (elapsed - 5.5) / 10);
+    const zoomEase = zoomTime * zoomTime * (3 - 2 * zoomTime);
+    cameraScale = 1 + zoomEase * 0.16;
+    cameraX = (FINAL_WIDTH * 0.5 - cameraScale * EYE_CENTER_X) * zoomEase;
+    cameraY = (FINAL_HEIGHT * 0.5 - cameraScale * EYE_CENTER_Y) * zoomEase;
+  }
+
+  ctx.save();
+  ctx.translate(cameraX, cameraY);
+  ctx.scale(cameraScale, cameraScale);
   ctx.font = "700 7px monospace";
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
@@ -280,6 +297,7 @@ function animate(now) {
     ctx.fillRect(sweepX - 48, 0, 96, FINAL_HEIGHT);
   }
 
+  ctx.restore();
   requestAnimationFrame(animate);
 }
 
@@ -299,4 +317,4 @@ image.onerror = () => {
   ctx.font = "24px monospace";
   ctx.fillText("Serve this folder locally so foto.jpg can be read.", 80, 100);
 };
-image.src = "foto.jpg?v=11";
+image.src = "foto.jpg?v=12";
