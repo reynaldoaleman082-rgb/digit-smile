@@ -155,8 +155,8 @@ function buildParticles(processing) {
           y: random() * FINAL_HEIGHT,
           vx: 0,
           vy: 0,
-          delay: random() * 1.35,
-          duration: 1.4 + random() * 1.1,
+          delay: random() * 2.1,
+          duration: 2.2 + random() * 1.6,
           phase: random() * Math.PI * 2,
           color
         });
@@ -280,4 +280,4 @@ image.onerror = () => {
   ctx.font = "24px monospace";
   ctx.fillText("Serve this folder locally so foto.jpg can be read.", 80, 100);
 };
-image.src = "foto.jpg?v=3";
+image.src = "foto.jpg?v=4";
