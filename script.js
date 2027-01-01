@@ -10,6 +10,10 @@ const DESKTOP_COLUMNS = 260;
 const DESKTOP_ROWS = 296;
 const MOBILE_COLUMNS = 180;
 const MOBILE_ROWS = 198;
+const CUSTOM_DESKTOP_COLUMNS = 300;
+const CUSTOM_DESKTOP_ROWS = 342;
+const CUSTOM_MOBILE_COLUMNS = 220;
+const CUSTOM_MOBILE_ROWS = 250;
 const EYE_CENTER_X = FINAL_WIDTH * 0.56;
 const EYE_CENTER_Y = FINAL_HEIGHT * 0.34;
 
@@ -22,6 +26,7 @@ let lastFrameTime = 0;
 let formedCache = null;
 let animationStarted = false;
 let random = mulberry32(0x0d17d511);
+let currentCustomPhoto = false;
 
 function mulberry32(seed) {
   return function random() {
@@ -32,9 +37,59 @@ function mulberry32(seed) {
   };
 }
 
-function drawToProcessingCanvas(image) {
+function drawToProcessingCanvas(image, customPhoto = false) {
   const sourceWidth = image.naturalWidth;
   const sourceHeight = image.naturalHeight;
+
+  if (customPhoto) {
+    const processing = document.createElement("canvas");
+    processing.width = FINAL_WIDTH;
+    processing.height = FINAL_HEIGHT;
+    const processingCtx = processing.getContext("2d", { willReadFrequently: true });
+    processingCtx.fillStyle = "#07070c";
+    processingCtx.fillRect(0, 0, processing.width, processing.height);
+
+    const scale = Math.min(
+      processing.width / sourceWidth,
+      processing.height / sourceHeight
+    );
+    const fittedWidth = sourceWidth * scale;
+    const fittedHeight = sourceHeight * scale;
+    const dx = (processing.width - fittedWidth) / 2;
+    const dy = (processing.height - fittedHeight) / 2;
+    processingCtx.drawImage(image, dx, dy, fittedWidth, fittedHeight);
+
+    const imageData = processingCtx.getImageData(0, 0, processing.width, processing.height);
+    const pixels = imageData.data;
+
+    for (let i = 0; i < pixels.length; i += 4) {
+      pixels[i] = Math.max(0, Math.min(255, (pixels[i] - 128) * 1.45 + 128));
+      pixels[i + 1] = Math.max(0, Math.min(255, (pixels[i + 1] - 128) * 1.45 + 128));
+      pixels[i + 2] = Math.max(0, Math.min(255, (pixels[i + 2] - 128) * 1.45 + 128));
+    }
+
+    const sharp = new Uint8ClampedArray(pixels);
+    for (let y = 1; y < processing.height - 1; y++) {
+      for (let x = 1; x < processing.width - 1; x++) {
+        const index = (y * processing.width + x) * 4;
+        for (let channel = 0; channel < 3; channel++) {
+          const top = pixels[index - processing.width * 4 + channel];
+          const left = pixels[index - 4 + channel];
+          const center = pixels[index + channel];
+          const right = pixels[index + 4 + channel];
+          const bottom = pixels[index + processing.width * 4 + channel];
+          sharp[index + channel] = Math.max(
+            0,
+            Math.min(255, center * 5 - top - left - right - bottom)
+          );
+        }
+      }
+    }
+    imageData.data.set(sharp);
+    processingCtx.putImageData(imageData, 0, 0);
+    return processing;
+  }
+
   const sx = Math.round(sourceWidth * 0.25);
   const sy = 0;
   const sw = Math.round(sourceWidth * 0.50);
@@ -97,10 +152,14 @@ function averageBlock(pixels, sourceWidth, x0, y0, x1, y1) {
   return { r: r / count, g: g / count, b: b / count };
 }
 
-function buildParticles(processing) {
+function buildParticles(processing, customPhoto = false) {
   const isMobile = window.innerWidth < 768;
-  const columns = isMobile ? MOBILE_COLUMNS : DESKTOP_COLUMNS;
-  const rows = isMobile ? MOBILE_ROWS : DESKTOP_ROWS;
+  const columns = customPhoto
+    ? (isMobile ? CUSTOM_MOBILE_COLUMNS : CUSTOM_DESKTOP_COLUMNS)
+    : (isMobile ? MOBILE_COLUMNS : DESKTOP_COLUMNS);
+  const rows = customPhoto
+    ? (isMobile ? CUSTOM_MOBILE_ROWS : CUSTOM_DESKTOP_ROWS)
+    : (isMobile ? MOBILE_ROWS : DESKTOP_ROWS);
   const sourceCtx = processing.getContext("2d", { willReadFrequently: true });
   const sourceWidth = processing.width;
   const sourceHeight = processing.height;
@@ -132,7 +191,9 @@ function buildParticles(processing) {
       if (isSkin) probability = Math.min(1, probability + 0.35);
       if (!isSkin && g >= r - 5) probability *= 0.25;
       if (!isSkin && brightness < 0.18) probability *= 0.5;
-      if (!isMobile) probability = Math.min(1, probability * 2.25);
+      if (!isMobile) {
+        probability = Math.min(1, probability * (customPhoto ? 2.05 : 2.25));
+      }
 
       if (random() < probability) {
         const character = random() < 0.5 ? "0" : "1";
@@ -376,18 +437,19 @@ function animate(now) {
   requestAnimationFrame(animate);
 }
 
-function loadPortrait(source, objectUrl = null) {
+function loadPortrait(source, objectUrl = null, customPhoto = false) {
   loading.textContent = "Cargando retrato...";
   loading.classList.remove("is-hidden");
   formedCache = null;
+  currentCustomPhoto = customPhoto;
   random = mulberry32(0x0d17d511);
   scatterUntil = 0;
   pointer.active = false;
 
   const image = new Image();
   image.onload = () => {
-    const processing = drawToProcessingCanvas(image);
-    buildParticles(processing);
+    const processing = drawToProcessingCanvas(image, customPhoto);
+    buildParticles(processing, customPhoto);
     loading.classList.add("is-hidden");
     phaseStart = performance.now();
     lastTime = phaseStart;
@@ -415,7 +477,7 @@ photoInput.addEventListener("change", () => {
   if (!file) return;
   photoName.textContent = file.name;
   const objectUrl = URL.createObjectURL(file);
-  loadPortrait(objectUrl, objectUrl);
+  loadPortrait(objectUrl, objectUrl, true);
 });
 
 loadPortrait("foto.jpg?v=15");
