@@ -31,6 +31,20 @@ body {
   background: #07070c;
 }
 
+.loading {
+  position: fixed;
+  z-index: 2;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.62);
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.loading.is-hidden {
+  display: none;
+}
+
 #portrait {
   width: min(1820px, calc(100vw - 24px), calc((100svh - 78px) * 1820 / 2072));
   height: auto;

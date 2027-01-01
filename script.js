@@ -2,6 +2,7 @@
 
 const canvas = document.getElementById("portrait");
 const ctx = canvas.getContext("2d", { alpha: false });
+const loading = document.getElementById("loading");
 
 const FINAL_WIDTH = 1820;
 const FINAL_HEIGHT = 2072;
@@ -265,14 +266,16 @@ const image = new Image();
 image.onload = () => {
   const processing = drawToProcessingCanvas(image);
   buildParticles(processing);
+  loading.classList.add("is-hidden");
   phaseStart = performance.now();
   requestAnimationFrame(animate);
 };
 image.onerror = () => {
+  loading.textContent = "No se pudo cargar foto.jpg";
   ctx.fillStyle = "#07070c";
   ctx.fillRect(0, 0, FINAL_WIDTH, FINAL_HEIGHT);
   ctx.fillStyle = "#ffffff";
   ctx.font = "24px monospace";
   ctx.fillText("Serve this folder locally so foto.jpg can be read.", 80, 100);
 };
-image.src = "foto.jpg";
+image.src = "foto.jpg?v=2";
