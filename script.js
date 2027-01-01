@@ -1,0 +1,278 @@
+"use strict";
+
+const canvas = document.getElementById("portrait");
+const ctx = canvas.getContext("2d", { alpha: false });
+
+const FINAL_WIDTH = 1820;
+const FINAL_HEIGHT = 2072;
+const DESKTOP_COLUMNS = 260;
+const DESKTOP_ROWS = 296;
+const MOBILE_COLUMNS = 180;
+const MOBILE_ROWS = 198;
+
+let particles = [];
+let pointer = { x: -10000, y: -10000, active: false };
+let scatterUntil = 0;
+let phaseStart = performance.now();
+let lastTime = phaseStart;
+
+function mulberry32(seed) {
+  return function random() {
+    let t = (seed += 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const random = mulberry32(0x0d17d511);
+
+function drawToProcessingCanvas(image) {
+  const sourceWidth = image.naturalWidth;
+  const sourceHeight = image.naturalHeight;
+  const sx = Math.round(sourceWidth * 0.25);
+  const sy = 0;
+  const sw = Math.round(sourceWidth * 0.50);
+  const sh = Math.round(sourceHeight * 0.80);
+
+  const processing = document.createElement("canvas");
+  processing.width = sw;
+  processing.height = sh;
+  const processingCtx = processing.getContext("2d", { willReadFrequently: true });
+  processingCtx.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+
+  const imageData = processingCtx.getImageData(0, 0, sw, sh);
+  const pixels = imageData.data;
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    pixels[i] = Math.max(0, Math.min(255, (pixels[i] - 128) * 1.45 + 128));
+    pixels[i + 1] = Math.max(0, Math.min(255, (pixels[i + 1] - 128) * 1.45 + 128));
+    pixels[i + 2] = Math.max(0, Math.min(255, (pixels[i + 2] - 128) * 1.45 + 128));
+  }
+
+  const sharp = new Uint8ClampedArray(pixels);
+  for (let y = 1; y < sh - 1; y++) {
+    for (let x = 1; x < sw - 1; x++) {
+      const index = (y * sw + x) * 4;
+      for (let channel = 0; channel < 3; channel++) {
+        const top = pixels[index - sw * 4 + channel];
+        const left = pixels[index - 4 + channel];
+        const center = pixels[index + channel];
+        const right = pixels[index + 4 + channel];
+        const bottom = pixels[index + sw * 4 + channel];
+        sharp[index + channel] = Math.max(
+          0,
+          Math.min(255, center * 5 - top - left - right - bottom)
+        );
+      }
+    }
+  }
+  imageData.data.set(sharp);
+  processingCtx.putImageData(imageData, 0, 0);
+  return processing;
+}
+
+function averageBlock(processing, x0, y0, x1, y1) {
+  const sourceCtx = processing.getContext("2d", { willReadFrequently: true });
+  const block = sourceCtx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let count = 0;
+
+  for (let i = 0; i < block.length; i += 4) {
+    r += block[i];
+    g += block[i + 1];
+    b += block[i + 2];
+    count++;
+  }
+
+  if (!count) return { r: 0, g: 0, b: 0 };
+  return { r: r / count, g: g / count, b: b / count };
+}
+
+function buildParticles(processing) {
+  const isMobile = window.innerWidth < 768;
+  const columns = isMobile ? MOBILE_COLUMNS : DESKTOP_COLUMNS;
+  const rows = isMobile ? MOBILE_ROWS : DESKTOP_ROWS;
+  const sourceCtx = processing.getContext("2d", { willReadFrequently: true });
+  const sourceWidth = processing.width;
+  const sourceHeight = processing.height;
+  const nextParticles = [];
+  let zeros = 0;
+  let ones = 0;
+  let red = 0;
+
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < columns; x++) {
+      const x0 = Math.floor((x * sourceWidth) / columns);
+      const x1 = Math.floor(((x + 1) * sourceWidth) / columns);
+      const y0 = Math.floor((y * sourceHeight) / rows);
+      const y1 = Math.floor(((y + 1) * sourceHeight) / rows);
+      const { r, g, b } = averageBlock(sourceCtx.canvas, x0, y0, x1, y1);
+
+      const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      const isSkin = r > g && g > b && (r - b) >= 15 && (r - b) <= 140 && r > 75;
+
+      const ex = ((x / columns) - 0.57) / 0.36;
+      const ey = ((y / rows) - 0.36) / 0.44;
+      const distance = Math.sqrt(ex * ex + ey * ey);
+      const mask = distance < 0.85
+        ? 1
+        : Math.max(0.04, 1 - (distance - 0.85) * 2.2);
+
+      let probability = (Math.pow(brightness, 1.35) * 1.05 + 0.03) * mask;
+      if (isSkin) probability = Math.min(1, probability + 0.35);
+      if (!isSkin && g >= r - 5) probability *= 0.25;
+      if (!isSkin && brightness < 0.18) probability *= 0.5;
+
+      if (random() < probability) {
+        const character = random() < 0.5 ? "0" : "1";
+        const finalX = (x + 0.5) * (FINAL_WIDTH / columns);
+        const finalY = (y + 0.5) * (FINAL_HEIGHT / rows);
+
+        let alpha = 35 + 220 * Math.pow(brightness, 1.1);
+        if (isSkin) alpha += 30;
+        alpha = Math.min(255, alpha);
+
+        let color;
+        if (r > 130 && g < 75 && b < 90 && r > g * 2.2) {
+          color = "rgb(255,35,50)";
+          red++;
+        } else {
+          color = `rgb(${Math.round(alpha)},${Math.round(alpha)},${Math.round(Math.min(255, alpha + 12))})`;
+        }
+
+        character === "0" ? zeros++ : ones++;
+        nextParticles.push({
+          character,
+          finalX,
+          finalY,
+          x: random() * FINAL_WIDTH,
+          y: random() * FINAL_HEIGHT,
+          vx: 0,
+          vy: 0,
+          delay: random() * 1.35,
+          duration: 1.4 + random() * 1.1,
+          phase: random() * Math.PI * 2,
+          color
+        });
+      }
+    }
+  }
+
+  particles = nextParticles;
+  console.log(`[digit-smile] 0s: ${zeros}`);
+  console.log(`[digit-smile] 1s: ${ones}`);
+  console.log(`[digit-smile] total: ${zeros + ones}`);
+  console.log(`[digit-smile] red headband digits: ${red}`);
+  console.log(`[digit-smile] mode: ${isMobile ? "mobile" : "desktop"}; grid: ${columns}x${rows}`);
+}
+
+function setPointer(event) {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * FINAL_WIDTH;
+  pointer.y = ((event.clientY - rect.top) / rect.height) * FINAL_HEIGHT;
+  pointer.active = true;
+}
+
+canvas.addEventListener("pointermove", setPointer);
+canvas.addEventListener("pointerleave", () => {
+  pointer.active = false;
+});
+
+function disperse() {
+  scatterUntil = performance.now() + 950;
+  for (const particle of particles) {
+    particle.vx += (random() - 0.5) * 18;
+    particle.vy += (random() - 0.5) * 18;
+  }
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  setPointer(event);
+  disperse();
+});
+
+function animate(now) {
+  const elapsed = (now - phaseStart) / 1000;
+  const delta = Math.min(2, (now - lastTime) / 16.667);
+  lastTime = now;
+
+  ctx.fillStyle = "#07070c";
+  ctx.fillRect(0, 0, FINAL_WIDTH, FINAL_HEIGHT);
+  ctx.font = "700 7px monospace";
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+
+  const isScattering = now < scatterUntil;
+
+  for (const particle of particles) {
+    let targetX = particle.finalX;
+    let targetY = particle.finalY;
+
+    if (elapsed < particle.delay + particle.duration) {
+      const raw = (elapsed - particle.delay) / particle.duration;
+      const t = Math.max(0, Math.min(1, raw));
+      const eased = 1 - Math.pow(1 - t, 3);
+      particle.x = particle.x * (1 - eased) + particle.finalX * eased;
+      particle.y = particle.y * (1 - eased) + particle.finalY * eased;
+    } else if (isScattering) {
+      if (!particle.scatterX) {
+        particle.scatterX = random() * FINAL_WIDTH;
+        particle.scatterY = random() * FINAL_HEIGHT;
+      }
+      targetX = particle.scatterX;
+      targetY = particle.scatterY;
+    } else {
+      particle.scatterX = undefined;
+      particle.scatterY = undefined;
+      const floatX = Math.sin(now * 0.00055 + particle.phase) * 0.55;
+      const floatY = Math.cos(now * 0.00048 + particle.phase) * 0.45;
+      targetX = particle.finalX + floatX;
+      targetY = particle.finalY + floatY;
+    }
+
+    particle.vx += (targetX - particle.x) * 0.018 * delta;
+    particle.vy += (targetY - particle.y) * 0.018 * delta;
+
+    if (pointer.active) {
+      const dx = particle.x - pointer.x;
+      const dy = particle.y - pointer.y;
+      const distanceSquared = dx * dx + dy * dy;
+      const radius = 48;
+      if (distanceSquared < radius * radius && distanceSquared > 0.01) {
+        const distance = Math.sqrt(distanceSquared);
+        const force = (radius - distance) * 0.16;
+        particle.vx += (dx / distance) * force * delta;
+        particle.vy += (dy / distance) * force * delta;
+      }
+    }
+
+    particle.vx *= Math.pow(0.82, delta);
+    particle.vy *= Math.pow(0.82, delta);
+    particle.x += particle.vx * delta;
+    particle.y += particle.vy * delta;
+
+    ctx.fillStyle = particle.color;
+    ctx.fillText(particle.character, particle.x - 3.5, particle.y - 3.5);
+  }
+
+  requestAnimationFrame(animate);
+}
+
+const image = new Image();
+image.onload = () => {
+  const processing = drawToProcessingCanvas(image);
+  buildParticles(processing);
+  phaseStart = performance.now();
+  requestAnimationFrame(animate);
+};
+image.onerror = () => {
+  ctx.fillStyle = "#07070c";
+  ctx.fillRect(0, 0, FINAL_WIDTH, FINAL_HEIGHT);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "24px monospace";
+  ctx.fillText("Serve this folder locally so foto.jpg can be read.", 80, 100);
+};
+image.src = "foto.jpg";
