@@ -30,6 +30,7 @@ let currentCustomPhoto = false;
 let portraitLoadId = 0;
 let activeObjectUrl = null;
 const SAVED_PHOTO_KEY = "digit-smile-custom-photo";
+const SAVED_PHOTO_LOCAL_KEY = "digit-smile-custom-photo-local";
 
 function mulberry32(seed) {
   return function random() {
@@ -500,6 +501,7 @@ photoInput.addEventListener("change", () => {
       const dataUrl = normalized.toDataURL("image/jpeg", 0.92);
       try {
         sessionStorage.setItem(SAVED_PHOTO_KEY, dataUrl);
+        localStorage.setItem(SAVED_PHOTO_LOCAL_KEY, dataUrl);
       } catch (_) {}
       loadPortrait(dataUrl, null, true);
     };
@@ -510,6 +512,7 @@ photoInput.addEventListener("change", () => {
 
 let savedPhoto = null;
 try {
-  savedPhoto = sessionStorage.getItem(SAVED_PHOTO_KEY);
+  savedPhoto = localStorage.getItem(SAVED_PHOTO_LOCAL_KEY)
+    || sessionStorage.getItem(SAVED_PHOTO_KEY);
 } catch (_) {}
-loadPortrait(savedPhoto || "foto.jpg?v=18", null, Boolean(savedPhoto));
+loadPortrait(savedPhoto || "foto.jpg?v=20", null, Boolean(savedPhoto));
