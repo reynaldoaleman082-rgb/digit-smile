@@ -155,7 +155,7 @@ function buildParticles(processing) {
           y: random() * FINAL_HEIGHT,
           vx: 0,
           vy: 0,
-          delay: (x / (columns - 1)) * 2.0 + random() * 0.10,
+          delay: (x / (columns - 1)) * 4.1 + random() * 0.12,
           duration: 0.8 + random() * 0.12,
           phase: random() * Math.PI * 2,
           color
@@ -261,8 +261,8 @@ function animate(now) {
     ctx.fillText(particle.character, particle.x - 3.5, particle.y - 3.5);
   }
 
-  if (elapsed <= 3) {
-    const sweepX = Math.min(FINAL_WIDTH, (elapsed / 3) * FINAL_WIDTH);
+  if (elapsed <= 5) {
+    const sweepX = Math.min(FINAL_WIDTH, (elapsed / 5) * FINAL_WIDTH);
     const sweep = ctx.createLinearGradient(sweepX - 28, 0, sweepX + 28, 0);
     sweep.addColorStop(0, "rgba(255,255,255,0)");
     sweep.addColorStop(0.5, "rgba(255,255,255,0.10)");
@@ -290,4 +290,4 @@ image.onerror = () => {
   ctx.font = "24px monospace";
   ctx.fillText("Serve this folder locally so foto.jpg can be read.", 80, 100);
 };
-image.src = "foto.jpg?v=5";
+image.src = "foto.jpg?v=6";
