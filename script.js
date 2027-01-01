@@ -27,6 +27,8 @@ let formedCache = null;
 let animationStarted = false;
 let random = mulberry32(0x0d17d511);
 let currentCustomPhoto = false;
+let portraitLoadId = 0;
+let activeObjectUrl = null;
 
 function mulberry32(seed) {
   return function random() {
@@ -438,6 +440,7 @@ function animate(now) {
 }
 
 function loadPortrait(source, objectUrl = null, customPhoto = false) {
+  const loadId = ++portraitLoadId;
   loading.textContent = "Cargando retrato...";
   loading.classList.remove("is-hidden");
   formedCache = null;
@@ -446,8 +449,16 @@ function loadPortrait(source, objectUrl = null, customPhoto = false) {
   scatterUntil = 0;
   pointer.active = false;
 
+  ctx.fillStyle = "#07070c";
+  ctx.fillRect(0, 0, FINAL_WIDTH, FINAL_HEIGHT);
+  if (activeObjectUrl && activeObjectUrl !== objectUrl) {
+    URL.revokeObjectURL(activeObjectUrl);
+  }
+  if (objectUrl) activeObjectUrl = objectUrl;
+
   const image = new Image();
   image.onload = () => {
+    if (loadId !== portraitLoadId) return;
     const processing = drawToProcessingCanvas(image, customPhoto);
     buildParticles(processing, customPhoto);
     loading.classList.add("is-hidden");
@@ -458,11 +469,10 @@ function loadPortrait(source, objectUrl = null, customPhoto = false) {
       animationStarted = true;
       requestAnimationFrame(animate);
     }
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
   };
   image.onerror = () => {
+    if (loadId !== portraitLoadId) return;
     loading.textContent = "No se pudo cargar la foto";
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
   };
   image.src = source;
 }
