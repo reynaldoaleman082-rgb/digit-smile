@@ -29,6 +29,7 @@ let random = mulberry32(0x0d17d511);
 let currentCustomPhoto = false;
 let portraitLoadId = 0;
 let activeObjectUrl = null;
+const SAVED_PHOTO_KEY = "digit-smile-custom-photo";
 
 function mulberry32(seed) {
   return function random() {
@@ -486,8 +487,29 @@ photoInput.addEventListener("change", () => {
   const file = photoInput.files && photoInput.files[0];
   if (!file) return;
   photoName.textContent = file.name;
-  const objectUrl = URL.createObjectURL(file);
-  loadPortrait(objectUrl, objectUrl, true);
+  const reader = new FileReader();
+  reader.onload = () => {
+    const sourceImage = new Image();
+    sourceImage.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(sourceImage.naturalWidth, sourceImage.naturalHeight));
+      const normalized = document.createElement("canvas");
+      normalized.width = Math.max(1, Math.round(sourceImage.naturalWidth * scale));
+      normalized.height = Math.max(1, Math.round(sourceImage.naturalHeight * scale));
+      const normalizedCtx = normalized.getContext("2d");
+      normalizedCtx.drawImage(sourceImage, 0, 0, normalized.width, normalized.height);
+      const dataUrl = normalized.toDataURL("image/jpeg", 0.92);
+      try {
+        sessionStorage.setItem(SAVED_PHOTO_KEY, dataUrl);
+      } catch (_) {}
+      loadPortrait(dataUrl, null, true);
+    };
+    sourceImage.src = reader.result;
+  };
+  reader.readAsDataURL(file);
 });
 
-loadPortrait("foto.jpg?v=17");
+let savedPhoto = null;
+try {
+  savedPhoto = sessionStorage.getItem(SAVED_PHOTO_KEY);
+} catch (_) {}
+loadPortrait(savedPhoto || "foto.jpg?v=18", null, Boolean(savedPhoto));
