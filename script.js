@@ -18,6 +18,7 @@ let pointer = { x: -10000, y: -10000, active: false };
 let scatterUntil = 0;
 let phaseStart = performance.now();
 let lastTime = phaseStart;
+let lastFrameTime = 0;
 
 function mulberry32(seed) {
   return function random() {
@@ -205,6 +206,13 @@ canvas.addEventListener("pointerdown", (event) => {
 });
 
 function animate(now) {
+  const renderInterval = particles.length > 22000 ? 1000 / 30 : 1000 / 60;
+  if (now - lastFrameTime < renderInterval) {
+    requestAnimationFrame(animate);
+    return;
+  }
+  lastFrameTime = now;
+
   const elapsed = (now - phaseStart) / 1000;
   const delta = Math.min(2, (now - lastTime) / 16.667);
   lastTime = now;
@@ -262,8 +270,9 @@ function animate(now) {
       targetY = particle.finalY + floatY;
     }
 
-    particle.vx += (targetX - particle.x) * 0.018 * delta;
-    particle.vy += (targetY - particle.y) * 0.018 * delta;
+    const physicsScale = particles.length > 22000 ? 0.012 : 0.018;
+    particle.vx += (targetX - particle.x) * physicsScale * delta;
+    particle.vy += (targetY - particle.y) * physicsScale * delta;
 
     if (pointer.active) {
       const dx = particle.x - pointer.x;
@@ -317,4 +326,4 @@ image.onerror = () => {
   ctx.font = "24px monospace";
   ctx.fillText("Serve this folder locally so foto.jpg can be read.", 80, 100);
 };
-image.src = "foto.jpg?v=12";
+image.src = "foto.jpg?v=13";
