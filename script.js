@@ -73,19 +73,20 @@ function drawToProcessingCanvas(image) {
   return processing;
 }
 
-function averageBlock(processing, x0, y0, x1, y1) {
-  const sourceCtx = processing.getContext("2d", { willReadFrequently: true });
-  const block = sourceCtx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+function averageBlock(pixels, sourceWidth, x0, y0, x1, y1) {
   let r = 0;
   let g = 0;
   let b = 0;
   let count = 0;
 
-  for (let i = 0; i < block.length; i += 4) {
-    r += block[i];
-    g += block[i + 1];
-    b += block[i + 2];
-    count++;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * sourceWidth + x) * 4;
+      r += pixels[i];
+      g += pixels[i + 1];
+      b += pixels[i + 2];
+      count++;
+    }
   }
 
   if (!count) return { r: 0, g: 0, b: 0 };
@@ -99,6 +100,7 @@ function buildParticles(processing) {
   const sourceCtx = processing.getContext("2d", { willReadFrequently: true });
   const sourceWidth = processing.width;
   const sourceHeight = processing.height;
+  const pixels = sourceCtx.getImageData(0, 0, sourceWidth, sourceHeight).data;
   const nextParticles = [];
   let zeros = 0;
   let ones = 0;
@@ -110,7 +112,7 @@ function buildParticles(processing) {
       const x1 = Math.floor(((x + 1) * sourceWidth) / columns);
       const y0 = Math.floor((y * sourceHeight) / rows);
       const y1 = Math.floor(((y + 1) * sourceHeight) / rows);
-      const { r, g, b } = averageBlock(sourceCtx.canvas, x0, y0, x1, y1);
+      const { r, g, b } = averageBlock(pixels, sourceWidth, x0, y0, x1, y1);
 
       const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
       const isSkin = r > g && g > b && (r - b) >= 15 && (r - b) <= 140 && r > 75;
