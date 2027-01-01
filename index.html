@@ -4,14 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>digit-smile</title>
-    <link rel="stylesheet" href="style.css?v=14" />
+    <link rel="stylesheet" href="style.css?v=15" />
   </head>
   <body>
     <main class="portrait">
       <p id="loading" class="loading">Cargando retrato...</p>
       <canvas id="portrait" width="1820" height="2072" aria-label="Retrato formado por ceros y unos"></canvas>
       <p class="caption">0s and 1s don't usually smile back. This one does.</p>
+      <section class="uploader" aria-label="Crear retrato con otra foto">
+        <label for="photo-input">Usa tu propia foto</label>
+        <input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" />
+        <button id="photo-button" type="button">Elegir foto</button>
+        <span id="photo-name">Se procesará en tu dispositivo</span>
+        <span id="photo-count" class="photo-count"></span>
+      </section>
     </main>
-    <script src="script.js?v=14"></script>
+    <script src="script.js?v=15"></script>
   </body>
 </html>

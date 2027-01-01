@@ -20,6 +20,8 @@ let phaseStart = performance.now();
 let lastTime = phaseStart;
 let lastFrameTime = 0;
 let formedCache = null;
+let animationStarted = false;
+let random = mulberry32(0x0d17d511);
 
 function mulberry32(seed) {
   return function random() {
@@ -29,8 +31,6 @@ function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-const random = mulberry32(0x0d17d511);
 
 function drawToProcessingCanvas(image) {
   const sourceWidth = image.naturalWidth;
@@ -174,6 +174,10 @@ function buildParticles(processing) {
   }
 
   particles = nextParticles;
+  const photoCount = document.getElementById("photo-count");
+  if (photoCount) {
+    photoCount.textContent = `${zeros + ones} dígitos · ${zeros} ceros · ${ones} unos`;
+  }
   console.log(`[digit-smile] 0s: ${zeros}`);
   console.log(`[digit-smile] 1s: ${ones}`);
   console.log(`[digit-smile] total: ${zeros + ones}`);
@@ -372,20 +376,46 @@ function animate(now) {
   requestAnimationFrame(animate);
 }
 
-const image = new Image();
-image.onload = () => {
-  const processing = drawToProcessingCanvas(image);
-  buildParticles(processing);
-  loading.classList.add("is-hidden");
-  phaseStart = performance.now();
-  requestAnimationFrame(animate);
-};
-image.onerror = () => {
-  loading.textContent = "No se pudo cargar foto.jpg";
-  ctx.fillStyle = "#07070c";
-  ctx.fillRect(0, 0, FINAL_WIDTH, FINAL_HEIGHT);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "24px monospace";
-  ctx.fillText("Serve this folder locally so foto.jpg can be read.", 80, 100);
-};
-image.src = "foto.jpg?v=14";
+function loadPortrait(source, objectUrl = null) {
+  loading.textContent = "Cargando retrato...";
+  loading.classList.remove("is-hidden");
+  formedCache = null;
+  random = mulberry32(0x0d17d511);
+  scatterUntil = 0;
+  pointer.active = false;
+
+  const image = new Image();
+  image.onload = () => {
+    const processing = drawToProcessingCanvas(image);
+    buildParticles(processing);
+    loading.classList.add("is-hidden");
+    phaseStart = performance.now();
+    lastTime = phaseStart;
+    lastFrameTime = 0;
+    if (!animationStarted) {
+      animationStarted = true;
+      requestAnimationFrame(animate);
+    }
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  };
+  image.onerror = () => {
+    loading.textContent = "No se pudo cargar la foto";
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  };
+  image.src = source;
+}
+
+const photoInput = document.getElementById("photo-input");
+const photoButton = document.getElementById("photo-button");
+const photoName = document.getElementById("photo-name");
+
+photoButton.addEventListener("click", () => photoInput.click());
+photoInput.addEventListener("change", () => {
+  const file = photoInput.files && photoInput.files[0];
+  if (!file) return;
+  photoName.textContent = file.name;
+  const objectUrl = URL.createObjectURL(file);
+  loadPortrait(objectUrl, objectUrl);
+});
+
+loadPortrait("foto.jpg?v=15");
