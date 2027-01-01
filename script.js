@@ -147,16 +147,20 @@ function buildParticles(processing) {
         }
 
         character === "0" ? zeros++ : ones++;
+        const startX = random() * FINAL_WIDTH;
+        const startY = random() * FINAL_HEIGHT;
         nextParticles.push({
           character,
           finalX,
           finalY,
-          x: random() * FINAL_WIDTH,
-          y: random() * FINAL_HEIGHT,
+          x: startX,
+          y: startY,
           vx: 0,
           vy: 0,
-          delay: (x / (columns - 1)) * 4.1 + random() * 0.12,
-          duration: 0.8 + random() * 0.12,
+          startX,
+          startY,
+          delay: (x / (columns - 1)) * 4.15 + random() * 0.05,
+          duration: 0.7 + random() * 0.15,
           phase: random() * Math.PI * 2,
           color
         });
@@ -214,12 +218,16 @@ function animate(now) {
     let targetX = particle.finalX;
     let targetY = particle.finalY;
 
+    if (elapsed < particle.delay) {
+      continue;
+    }
+
     if (elapsed < particle.delay + particle.duration) {
       const raw = (elapsed - particle.delay) / particle.duration;
       const t = Math.max(0, Math.min(1, raw));
       const eased = 1 - Math.pow(1 - t, 3);
-      particle.x = particle.x * (1 - eased) + particle.finalX * eased;
-      particle.y = particle.y * (1 - eased) + particle.finalY * eased;
+      particle.x = particle.startX * (1 - eased) + particle.finalX * eased;
+      particle.y = particle.startY * (1 - eased) + particle.finalY * eased;
     } else if (isScattering) {
       if (!particle.scatterX) {
         particle.scatterX = random() * FINAL_WIDTH;
@@ -263,12 +271,12 @@ function animate(now) {
 
   if (elapsed <= 5) {
     const sweepX = Math.min(FINAL_WIDTH, (elapsed / 5) * FINAL_WIDTH);
-    const sweep = ctx.createLinearGradient(sweepX - 28, 0, sweepX + 28, 0);
+    const sweep = ctx.createLinearGradient(sweepX - 48, 0, sweepX + 48, 0);
     sweep.addColorStop(0, "rgba(255,255,255,0)");
-    sweep.addColorStop(0.5, "rgba(255,255,255,0.10)");
+    sweep.addColorStop(0.5, "rgba(255,255,255,0.16)");
     sweep.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = sweep;
-    ctx.fillRect(sweepX - 28, 0, 56, FINAL_HEIGHT);
+    ctx.fillRect(sweepX - 48, 0, 96, FINAL_HEIGHT);
   }
 
   requestAnimationFrame(animate);
@@ -290,4 +298,4 @@ image.onerror = () => {
   ctx.font = "24px monospace";
   ctx.fillText("Serve this folder locally so foto.jpg can be read.", 80, 100);
 };
-image.src = "foto.jpg?v=6";
+image.src = "foto.jpg?v=7";
