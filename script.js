@@ -49,7 +49,7 @@ function drawToProcessingCanvas(image, customPhoto = false) {
     processingCtx.fillStyle = "#07070c";
     processingCtx.fillRect(0, 0, processing.width, processing.height);
 
-    const scale = Math.min(
+    const scale = Math.max(
       processing.width / sourceWidth,
       processing.height / sourceHeight
     );
@@ -480,4 +480,4 @@ photoInput.addEventListener("change", () => {
   loadPortrait(objectUrl, objectUrl, true);
 });
 
-loadPortrait("foto.jpg?v=15");
+loadPortrait("foto.jpg?v=17");
