@@ -19,6 +19,7 @@ let scatterUntil = 0;
 let phaseStart = performance.now();
 let lastTime = phaseStart;
 let lastFrameTime = 0;
+let formedCache = null;
 
 function mulberry32(seed) {
   return function random() {
@@ -206,7 +207,10 @@ canvas.addEventListener("pointerdown", (event) => {
 });
 
 function animate(now) {
-  const renderInterval = particles.length > 22000 ? 1000 / 30 : 1000 / 60;
+  const elapsedBeforeFrame = (now - phaseStart) / 1000;
+  const renderInterval = elapsedBeforeFrame >= 5.8
+    ? 1000 / 60
+    : (particles.length > 22000 ? 1000 / 30 : 1000 / 60);
   if (now - lastFrameTime < renderInterval) {
     requestAnimationFrame(animate);
     return;
@@ -234,6 +238,64 @@ function animate(now) {
   ctx.save();
   ctx.translate(cameraX, cameraY);
   ctx.scale(cameraScale, cameraScale);
+
+  if (elapsed >= 5.8) {
+    if (!formedCache) {
+      formedCache = document.createElement("canvas");
+      formedCache.width = FINAL_WIDTH;
+      formedCache.height = FINAL_HEIGHT;
+      const cacheCtx = formedCache.getContext("2d", { alpha: false });
+      cacheCtx.fillStyle = "#07070c";
+      cacheCtx.fillRect(0, 0, FINAL_WIDTH, FINAL_HEIGHT);
+      cacheCtx.font = "700 7px monospace";
+      cacheCtx.textBaseline = "top";
+      cacheCtx.textAlign = "left";
+      for (const particle of particles) {
+        cacheCtx.fillStyle = particle.color;
+        cacheCtx.fillText(particle.character, particle.finalX - 3.5, particle.finalY - 3.5);
+      }
+    }
+
+    ctx.drawImage(formedCache, 0, 0);
+    ctx.font = "700 7px monospace";
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+
+    const isScattering = now < scatterUntil;
+    if (isScattering) {
+      for (let i = 0; i < particles.length; i += 8) {
+        const particle = particles[i];
+        if (!particle.scatterX) {
+          particle.scatterX = random() * FINAL_WIDTH;
+          particle.scatterY = random() * FINAL_HEIGHT;
+        }
+        ctx.fillStyle = particle.color;
+        ctx.fillText(particle.character, particle.scatterX - 3.5, particle.scatterY - 3.5);
+      }
+    } else if (pointer.active) {
+      for (const particle of particles) {
+        const dx = particle.finalX - pointer.x;
+        const dy = particle.finalY - pointer.y;
+        const distanceSquared = dx * dx + dy * dy;
+        const radius = 48;
+        if (distanceSquared < radius * radius && distanceSquared > 0.01) {
+          const distance = Math.sqrt(distanceSquared);
+          const force = (radius - distance) * 0.16;
+          ctx.fillStyle = particle.color;
+          ctx.fillText(
+            particle.character,
+            particle.finalX - 3.5 + (dx / distance) * force,
+            particle.finalY - 3.5 + (dy / distance) * force
+          );
+        }
+      }
+    }
+
+    ctx.restore();
+    requestAnimationFrame(animate);
+    return;
+  }
+
   ctx.font = "700 7px monospace";
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
@@ -326,4 +388,4 @@ image.onerror = () => {
   ctx.font = "24px monospace";
   ctx.fillText("Serve this folder locally so foto.jpg can be read.", 80, 100);
 };
-image.src = "foto.jpg?v=13";
+image.src = "foto.jpg?v=14";
